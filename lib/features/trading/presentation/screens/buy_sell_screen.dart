@@ -609,7 +609,25 @@ class _BuySellScreenState extends ConsumerState<BuySellScreen> {
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                 ],
+                suffixIcon: TextButton(
+                  onPressed: () {
+                    final formatted = contractPrice.toStringAsFixed(2);
+                    _limitPriceController.text = formatted;
+                    _limitPriceController.selection = TextSelection.collapsed(
+                      offset: formatted.length,
+                    );
+                    _onCustomPriceChanged(formatted);
+                  },
+                  child: const Text('Use LTP'),
+                ),
                 onChanged: _onCustomPriceChanged,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Current ${isFno ? 'Contract' : 'Market'} Price: ${CurrencyFormatter.format(contractPrice)}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: fintech.textSecondary,
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
             ],
