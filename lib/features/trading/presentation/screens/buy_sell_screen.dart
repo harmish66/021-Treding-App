@@ -49,6 +49,7 @@ class _BuySellScreenState extends ConsumerState<BuySellScreen> {
   late OrderSide _side;
   TradingProduct _product = TradingProduct.delivery;
   OrderType _orderType = OrderType.market;
+  OrderValidity _validity = OrderValidity.day;
   FnoInstrument _fnoInstrument = FnoInstrument.callOption;
   int _expiryIndex = 0;
   int? _selectedStrike;
@@ -282,6 +283,14 @@ class _BuySellScreenState extends ConsumerState<BuySellScreen> {
                             : fintech.loss,
                       ),
                     ),
+                    Text(
+                      'Avail: ${CurrencyFormatter.format(tradingState.walletBalance)}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: fintech.textTertiary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),
@@ -449,59 +458,114 @@ class _BuySellScreenState extends ConsumerState<BuySellScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
 
-            // Product Segment Selector: Delivery | Intraday | F&O
-            Text('Segment & Product', style: theme.textTheme.titleSmall),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: TradingProduct.values.map((prod) {
-                final selected = prod == _product;
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      right: prod == TradingProduct.values.last
-                          ? 0
-                          : AppSpacing.xs,
-                    ),
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          _product = prod;
-                          _limitPriceController.clear();
-                          _priceError = null;
-                          _submissionError = null;
-                        });
-                      },
-                      borderRadius: AppRadius.chip,
-                      child: Container(
-                        height: 38,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? fintech.primarySoft
-                              : fintech.surfaceElevated,
-                          borderRadius: AppRadius.chip,
-                          border: Border.all(
-                            color: selected
-                                ? theme.colorScheme.primary
-                                : fintech.border,
+            // Product, Order Type & Validity Card
+            AppCard(
+              padding: AppSpacing.compactCardPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Product Segment', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    children: TradingProduct.values.map((prod) {
+                      final selected = prod == _product;
+                      return Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            right: prod == TradingProduct.values.last
+                                ? 0
+                                : AppSpacing.xs,
+                          ),
+                          child: _TicketOptionChip(
+                            label: prod.label,
+                            selected: selected,
+                            onTap: () {
+                              setState(() {
+                                _product = prod;
+                                _limitPriceController.clear();
+                                _priceError = null;
+                                _submissionError = null;
+                              });
+                            },
                           ),
                         ),
-                        child: Text(
-                          prod.label,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: selected
-                                ? theme.colorScheme.primary
-                                : fintech.textSecondary,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Order Type', style: theme.textTheme.titleSmall),
+                            const SizedBox(height: AppSpacing.xs),
+                            Row(
+                              children: OrderType.values.map((type) {
+                                final selected = type == _orderType;
+                                return Expanded(
+                                  child: Padding(
+                                    padding: EdgeInsets.only(
+                                      right: type == OrderType.values.last
+                                          ? 0
+                                          : AppSpacing.xs,
+                                    ),
+                                    child: _TicketOptionChip(
+                                      label: type.label,
+                                      selected: selected,
+                                      onTap: () {
+                                        setState(() {
+                                          _orderType = type;
+                                          _priceError = null;
+                                          if (type != OrderType.market) {
+                                            _syncDefaultLimitPrice(contractPrice);
+                                          }
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Validity', style: theme.textTheme.titleSmall),
+                            const SizedBox(height: AppSpacing.xs),
+                            Row(
+                              children: OrderValidity.values.map((val) {
+                                final selected = val == _validity;
+                                return Expanded(
+                                  child: Padding(
+                                    padding: EdgeInsets.only(
+                                      right: val == OrderValidity.values.last
+                                          ? 0
+                                          : AppSpacing.xs,
+                                    ),
+                                    child: _TicketOptionChip(
+                                      label: val.label,
+                                      selected: selected,
+                                      onTap: () => setState(() => _validity = val),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                );
-              }).toList(),
+                ],
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
 
@@ -529,61 +593,6 @@ class _BuySellScreenState extends ConsumerState<BuySellScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
             ],
-
-            // Order Type Selector: Market | Limit | SL
-            Text('Order Type', style: theme.textTheme.titleSmall),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: OrderType.values.map((type) {
-                final selected = type == _orderType;
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      right: type == OrderType.values.last ? 0 : AppSpacing.xs,
-                    ),
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          _orderType = type;
-                          _priceError = null;
-                          if (type != OrderType.market) {
-                            _syncDefaultLimitPrice(contractPrice);
-                          }
-                        });
-                      },
-                      borderRadius: AppRadius.chip,
-                      child: Container(
-                        height: 38,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? fintech.primarySoft
-                              : fintech.surfaceElevated,
-                          borderRadius: AppRadius.chip,
-                          border: Border.all(
-                            color: selected
-                                ? theme.colorScheme.primary
-                                : fintech.border,
-                          ),
-                        ),
-                        child: Text(
-                          type.label,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: selected
-                                ? theme.colorScheme.primary
-                                : fintech.textSecondary,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: AppSpacing.md),
 
             // Custom Limit / SL Price input when not Market
             if (_orderType != OrderType.market) ...[
@@ -638,7 +647,42 @@ class _BuySellScreenState extends ConsumerState<BuySellScreen> {
               hasSufficientFundsOrHoldings: hasSufficientFundsOrHoldings,
               productLabel: _product.label,
               orderTypeLabel: _orderType.label,
+              validityLabel: _validity.label,
               isFno: isFno,
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            // SEBI Risk & Regulatory Disclosure Notice
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: fintech.surfaceElevated,
+                borderRadius: AppRadius.button,
+                border: Border.all(color: fintech.border),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: fintech.textSecondary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      isFno
+                          ? 'SEBI Risk Disclosure: 9 out of 10 individual traders in equity Futures and Options incurred net losses. Simulated order for practice only.'
+                          : 'SEBI Notice: Investments in securities market are subject to market risks. Simulated order for educational practice only.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11.5,
+                        color: fintech.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
 
             if (_submissionError != null) ...[
@@ -672,6 +716,48 @@ class _BuySellScreenState extends ConsumerState<BuySellScreen> {
             ],
             const SizedBox(height: AppSpacing.lg),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TicketOptionChip extends StatelessWidget {
+  const _TicketOptionChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fintech = context.fintechColors;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.chip,
+      child: Container(
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? fintech.primarySoft : fintech.surfaceElevated,
+          borderRadius: AppRadius.chip,
+          border: Border.all(
+            color: selected ? theme.colorScheme.primary : fintech.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: selected ? theme.colorScheme.primary : fintech.textSecondary,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ),
     );

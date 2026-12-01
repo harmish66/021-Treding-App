@@ -8,8 +8,8 @@ import 'package:trading_021/core/utils/decimal_utils.dart';
 import 'package:trading_021/core/widgets/app_card.dart';
 import 'package:trading_021/features/trading/domain/models/order.dart';
 
-/// Displays projected order value, product/order type, available funds/holdings,
-/// and post-trade balance preview.
+/// Displays order valuation, estimated SEBI/exchange statutory charges,
+/// available funds/holdings, and post-trade balance preview.
 class OrderSummaryCard extends StatelessWidget {
   const OrderSummaryCard({
     super.key,
@@ -22,6 +22,7 @@ class OrderSummaryCard extends StatelessWidget {
     required this.hasSufficientFundsOrHoldings,
     this.productLabel = 'Delivery',
     this.orderTypeLabel = 'Market',
+    this.validityLabel = 'DAY',
     this.isFno = false,
   });
 
@@ -34,7 +35,16 @@ class OrderSummaryCard extends StatelessWidget {
   final bool hasSufficientFundsOrHoldings;
   final String productLabel;
   final String orderTypeLabel;
+  final String validityLabel;
   final bool isFno;
+
+  /// Indicative statutory levies (STT, Exchange Txn, SEBI turnover fee, Stamp Duty)
+  /// displayed transparently per SEBI brokerage disclosure norms.
+  Decimal get _estimatedCharges {
+    if (projectedValue <= Decimal.zero) return Decimal.zero;
+    final rate = isFno ? Decimal.parse('0.0006') : Decimal.parse('0.0011');
+    return DecimalUtils.round(projectedValue * rate);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,10 +52,14 @@ class OrderSummaryCard extends StatelessWidget {
     final fintech = context.fintechColors;
     final remainingBalance = DecimalUtils.round(walletBalance - projectedValue);
     final remainingShares = availableHoldingQty - quantity;
+    final estCharges = _estimatedCharges;
 
     return AppCard(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text('Order & Margin Summary', style: theme.textTheme.titleSmall),
+          const SizedBox(height: AppSpacing.md),
           _SummaryRow(
             label: isFno ? 'Contract Price' : 'Execution Price',
             value: CurrencyFormatter.format(ltp),
@@ -54,8 +68,15 @@ class OrderSummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           _SummaryRow(
-            label: 'Product & Order',
-            value: '$productLabel  |  $orderTypeLabel',
+            label: 'Product / Type / Validity',
+            value: '$productLabel  |  $orderTypeLabel  |  $validityLabel',
+            theme: theme,
+            valueColor: fintech.textSecondary,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _SummaryRow(
+            label: 'Est. Statutory & SEBI Charges',
+            value: CurrencyFormatter.format(estCharges),
             theme: theme,
             valueColor: fintech.textSecondary,
           ),
@@ -75,14 +96,16 @@ class OrderSummaryCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           if (side == OrderSide.buy || isFno) ...[
             _SummaryRow(
-              label: 'Available Wallet Balance',
+              label: 'Available Wallet Margin',
               value: CurrencyFormatter.format(walletBalance),
               theme: theme,
               valueColor: hasSufficientFundsOrHoldings
                   ? fintech.gain
                   : fintech.loss,
             ),
-            if (quantity > 0 && hasSufficientFundsOrHoldings && side == OrderSide.buy) ...[
+            if (quantity > 0 &&
+                hasSufficientFundsOrHoldings &&
+                side == OrderSide.buy) ...[
               const SizedBox(height: AppSpacing.sm),
               _SummaryRow(
                 label: 'Balance After Order',
@@ -136,18 +159,21 @@ class _SummaryRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: isBold
-              ? theme.textTheme.titleSmall
-              : theme.textTheme.bodyMedium,
+        Flexible(
+          child: Text(
+            label,
+            style: isBold
+                ? theme.textTheme.titleSmall
+                : theme.textTheme.bodyMedium,
+          ),
         ),
+        const SizedBox(width: AppSpacing.sm),
         Text(
           value,
           style: (isBold
                   ? AppTypography.numericMedium(valueColor)
                   : AppTypography.numericSmall(valueColor))
-              .copyWith(fontSize: isBold ? 16 : 13.5),
+              .copyWith(fontSize: isBold ? 16 : 13),
         ),
       ],
     );

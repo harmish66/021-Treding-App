@@ -23,6 +23,14 @@ enum OrderType {
   final String label;
 }
 
+enum OrderValidity {
+  day('DAY'),
+  ioc('IOC');
+
+  const OrderValidity(this.label);
+  final String label;
+}
+
 enum FnoInstrument {
   futures('Futures'),
   callOption('Call (CE)'),
