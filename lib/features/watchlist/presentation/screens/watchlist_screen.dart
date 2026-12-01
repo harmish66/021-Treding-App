@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:trading_021/app/providers/app_providers.dart';
 import 'package:trading_021/app/router/app_router.dart';
 import 'package:trading_021/core/constants/stock_constants.dart';
 import 'package:trading_021/core/theme/app_colors.dart';
@@ -34,7 +33,6 @@ class WatchlistScreen extends ConsumerWidget {
     final selected = wlState.selectedWatchlist;
     final fintech = context.fintechColors;
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppAppBar(
@@ -43,13 +41,6 @@ class WatchlistScreen extends ConsumerWidget {
             ? '${selected.symbols.length}/${StockConstants.stocks.length} stocks  |  Funds ${CurrencyFormatter.format(walletBalance)}'
             : 'Funds ${CurrencyFormatter.format(walletBalance)}',
         actions: [
-          IconButton(
-            tooltip: isDark ? 'Switch to light theme' : 'Switch to dark theme',
-            icon: Icon(
-              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-            ),
-            onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
-          ),
           if (selected != null) ...[
             IconButton(
               tooltip: 'Add stocks',
